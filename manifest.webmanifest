@@ -1,0 +1,31 @@
+{
+  "id": "./",
+  "scope": "./",
+  "name": "Mr Chwasrai",
+  "short_name": "Mr Chwasrai",
+  "description": "Everyone puts a finger on the screen and Mr Chwasrai picks the winner.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#24130e",
+  "theme_color": "#24130e",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

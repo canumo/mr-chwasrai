@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#24130e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mr Chwasrai">
+<title>Mr Chwasrai</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/* VOICE   party game: loud, playful, a bit daft
+   IDEA    a table at a German sausage stand: cocoa-dark tabletop, mustard-yellow controls, bright finger tokens
+   PICTURE the board itself: a glowing ring under every finger; at rest, Mr Chwasrai (colour-wheel face, top hat, moustache)
+   COLOUR  cocoa #24130e ground, cream #fff3e6 ink, mustard #f4c430 accent, ten vivid finger colours
+   TYPE    Lilita One display + Fredoka text, bundled so the app works offline
+   LAYOUT  full-screen board; title strip top, mascot + prompt centre, mode bar at the thumbs; result card in the half away from the winner */
+@font-face{font-family:'Lilita One';src:url(fonts/lilita.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Fredoka;src:url(fonts/fredoka.woff2) format('woff2');font-weight:300 700;font-display:swap}
+:root{color-scheme:dark;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--bg:#24130e;--bg2:#3a2117;--edge:#5a3422;--ink:#fff3e6;--dim:#e6cbb2;--mus:#f4c430;--coc:#24130e}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--bg)}
+body{color:var(--ink);font:16px/1.4 Fredoka,ui-rounded,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#sa{position:fixed;top:0;left:0;width:0;height:var(--sat);padding-bottom:var(--sab);visibility:hidden;pointer-events:none}
+.ui{transition:opacity .25s ease}
+body.busy .ui{opacity:0;pointer-events:none}
+header{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:calc(var(--sat) + 12px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.logo svg{width:44px;height:44px;display:block}
+h1{margin:0;font:400 28px/1 'Lilita One',Fredoka,sans-serif;letter-spacing:.01em}
+.ib{margin-left:auto;width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--edge);background:var(--bg2);color:var(--ink);display:grid;place-items:center;padding:0;cursor:pointer}
+.ib svg{width:22px;height:22px}
+button:focus-visible{outline:3px solid var(--mus);outline-offset:2px}
+#hint{position:fixed;left:0;right:0;top:47%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 24px;pointer-events:none}
+.mascot svg{width:min(52vw,30vh,230px);height:auto;display:block;animation:bob 2.6s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes bob{50%{transform:translateY(-7px) rotate(3deg)}}
+.big{font:400 clamp(27px,7.6vw,40px)/1.05 'Lilita One',Fredoka,sans-serif;margin:14px 0 8px;max-width:12em;text-wrap:balance}
+.sub{margin:0;color:var(--dim);font-size:17px;max-width:22em;text-wrap:balance}
+.desk{margin:12px 0 0;color:var(--mus);font-size:15px;max-width:24em}
+.instb{pointer-events:auto;margin-top:16px;height:44px;padding:0 20px;border-radius:999px;border:1.5px solid var(--mus);background:transparent;color:var(--mus);font:600 16px Fredoka,system-ui,sans-serif;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.instb[hidden]{display:none}
+.instb svg{width:18px;height:18px}
+#sheet{position:fixed;inset:0;z-index:5;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(var(--sab) + 16px);background:rgba(12,5,3,.62)}
+#sheet[hidden]{display:none}
+.card{width:min(100%,440px);background:var(--bg2);border:1px solid var(--edge);border-radius:26px;padding:20px 20px 14px}
+.card h2{margin:0 0 4px;font:400 30px/1.1 'Lilita One',Fredoka,sans-serif}
+.card p{margin:8px 0;color:var(--dim)}
+.card b{color:var(--ink)}
+.card [hidden]{display:none}
+.go{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin-top:10px;border:0;border-radius:16px;background:var(--mus);color:var(--coc);font:700 18px Fredoka,system-ui,sans-serif;text-decoration:none;text-align:center;cursor:pointer}
+.go.alt{background:transparent;color:var(--ink);border:1px solid var(--edge);font-weight:600;font-size:16px}
+.shr{width:20px;height:20px;vertical-align:-4px}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 12px calc(var(--sab) + 18px)}
+.seg,.step{display:flex;align-items:center;gap:4px;padding:5px;border-radius:999px;background:var(--bg2);border:1px solid var(--edge)}
+.seg button{display:flex;align-items:center;gap:7px;height:46px;padding:0 clamp(10px,3.6vw,18px);border:0;border-radius:999px;background:transparent;color:var(--dim);font:600 17px Fredoka,system-ui,sans-serif;cursor:pointer}
+.seg button svg{width:20px;height:20px;flex:none}
+.seg button[aria-pressed=true]{background:var(--mus);color:var(--coc)}
+.step output{min-width:6.6em;text-align:center;font:600 18px Fredoka,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.step button{width:44px;height:44px;border-radius:50%;border:0;background:var(--bg);color:var(--ink);font:500 26px/1 Fredoka,system-ui,sans-serif;cursor:pointer;padding:0}
+.step button:disabled{opacity:.3;cursor:default}
+#status{position:fixed;left:50%;top:calc(var(--sat) + 16px);transform:translateX(-50%);padding:9px 18px;border-radius:999px;background:var(--bg2);border:1px solid var(--edge);font-weight:600;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
+#status.on{opacity:1}
+#prize{position:fixed;left:50%;top:0;width:min(calc(100vw - 32px),440px);display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 16px 12px;border-radius:26px;background:var(--ink);color:var(--coc);box-shadow:0 8px 0 rgba(0,0,0,.22);text-align:center;overflow:hidden;pointer-events:none;visibility:hidden;opacity:0;transform:translateX(-50%) scale(.4);transition:transform .55s cubic-bezier(.2,1.5,.4,1),opacity .2s,visibility 0s .55s}
+#prize.show{visibility:visible;opacity:1;transform:translateX(-50%) scale(1) rotate(-1.5deg);transition:transform .55s cubic-bezier(.2,1.5,.4,1),opacity .2s}
+#prize h2{margin:0;font:400 clamp(26px,7.6vw,38px)/1.04 'Lilita One',Fredoka,sans-serif;text-wrap:balance;flex:none}
+#prize img{display:block;width:100%;height:auto;aspect-ratio:800/458;object-fit:cover;border-radius:16px;flex:0 1 auto;min-height:60px}
+#prize .cap{margin:0;font-weight:600;font-size:16px;flex:none;text-wrap:balance}
+#prize small{font-size:13px;color:#7b5a45;flex:none}
+.again{display:none;margin:0;font-size:15px;opacity:.75}
+body.hold .again{display:block}
+#banner{position:fixed;left:50%;top:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 24px;border-radius:22px;background:var(--ink);color:var(--coc);box-shadow:0 6px 0 rgba(0,0,0,.22);text-align:center;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,-12px);transition:opacity .25s,transform .35s}
+#banner.show{opacity:1;transform:translate(-50%,0)}
+#banner b{font:400 28px/1.1 'Lilita One',Fredoka,sans-serif}
+@media (max-width:370px){.seg button svg{display:none}}
+@media (max-height:540px){.mascot svg{width:min(34vw,24vh,130px)}.big{font-size:24px;margin-top:6px}#bar{flex-direction:row;justify-content:center;flex-wrap:wrap}#hint{top:44%}}
+@media (prefers-reduced-motion:reduce){.mascot svg{animation:none}#prize,#prize.show{transition:opacity .2s}#banner{transition:opacity .2s}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-hidden="true"></canvas>
+<div id="sa"></div>
+
+<header class="ui">
+  <span class="logo" data-mascot></span>
+  <h1>Mr Chwasrai</h1>
+  <button id="snd" class="ib" type="button" aria-label="Sound on" aria-pressed="true"></button>
+</header>
+
+<div id="hint" class="ui">
+  <span class="mascot" data-mascot></span>
+  <p class="big">Everyone put a finger on the screen</p>
+  <p class="sub" id="sub">Mr Chwasrai picks one winner of the chocolate sausage.</p>
+  <p class="desk" id="desk" hidden>No touch screen? Hold Shift and click to drop fingers, Esc to clear.</p>
+  <button type="button" class="instb" id="inst" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install on this phone</button>
+</div>
+
+<div id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-t">
+  <div class="card">
+    <h2 id="sheet-t">Install Mr Chwasrai</h2>
+    <div id="sh-ios" hidden>
+      <p>Tap the <b>Share</b> button <svg class="shr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share icon"><path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>, then <b>Add to Home Screen</b>.</p>
+      <p>It opens full screen from its own icon and works with no internet. iPhones follow up to 5 fingers at once.</p>
+    </div>
+    <div id="sh-and" hidden>
+      <p id="sh-menu">Open the browser menu (<b>&#8942;</b> or <b>&#8801;</b>) and tap <b>Install app</b> or <b>Add to Home screen</b>.</p>
+      <p>Once added it works with no internet.</p>
+    </div>
+    <p id="sh-other" hidden>Open this page on a phone and tap Install there. Once added it works with no internet.</p>
+    <button type="button" class="go" id="sh-add" hidden>Add to home screen</button>
+    <a class="go alt" id="sh-apk" href="mr-chwasrai.apk" download hidden>Or download the Android app (APK)</a>
+    <button type="button" class="go alt" id="sh-x">Close</button>
+  </div>
+</div>
+
+<div id="status" role="status" aria-live="polite"></div>
+
+<nav id="bar" class="ui" aria-label="Game mode">
+  <div class="step" id="step">
+    <button type="button" id="minus" aria-label="Fewer">&minus;</button>
+    <output id="count" aria-live="polite">1 winner</output>
+    <button type="button" id="plus" aria-label="More">+</button>
+  </div>
+  <div class="seg" role="group" aria-label="Mode">
+    <button type="button" data-mode="choose" id="m-choose" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>Choose</button>
+    <button type="button" data-mode="teams" id="m-teams" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="7" cy="7.5" r="3.4"/><circle cx="7" cy="16.5" r="3.4"/><circle cx="17" cy="7.5" r="3.4" opacity=".5"/><circle cx="17" cy="16.5" r="3.4" opacity=".5"/></svg>Teams</button>
+    <button type="button" data-mode="order" id="m-order" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M9.5 4h5v16h-5zM3 10h5v10H3zM16 13h5v7h-5z"/></svg>Order</button>
+  </div>
+</nav>
+
+<section id="prize" aria-live="assertive">
+  <h2>You've won the chocolate sausage!</h2>
+  <img src="bratwurst.jpg" alt="A traditional Thüringer Rostbratwurst in a bread roll with mustard" width="800" height="458" draggable="false">
+  <p class="cap">One traditional Thüringer Rostbratwurst, with mustard.</p>
+  <p class="again">Touch the screen to play again</p>
+  <small>Photo: Orf3us, CC0, Wikimedia Commons</small>
+</section>
+
+<div id="banner" aria-live="assertive"><b id="btitle"></b><span class="again">Touch the screen to play again</span></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d'), body = document.body;
+const COLORS = ['#ff3d6e','#ffae1f','#36d97a','#2fb4ff','#a66bff','#ff7a3d','#f2ea3a','#1fe0c8','#ff5fd6','#97e83c'];
+const TEAMS = [['#ff3d6e','Red'],['#2fb4ff','Blue'],['#36d97a','Green'],['#ffae1f','Orange'],['#a66bff','Purple']];
+const BG = '#24130e', CREAM = '#fff3e6', MUS = '#f4c430', HOLD = 2200, TAU = Math.PI * 2;
+const st = {mode: 'choose', n: 1, teams: 2, sound: true};
+const fingers = new Map(), ghosts = [], bits = [];
+let W = 0, H = 0, DPR = 1, R = 44, phase = 'idle', stableAt = 0, spin = null, res = null, round = 0, pinSeq = 0, ac = null, bgc = null, lock = null;
+const now = () => performance.now();
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- helpers ---------- */
+const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+const eOut = x => 1 - (1 - x) ** 3;
+const eIO = x => x < .5 ? 4 * x ** 3 : 1 - ((-2 * x + 2) ** 3) / 2;
+const eBack = x => { const c = 1.9; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
+const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const need = () => st.mode === 'choose' ? st.n + 1 : st.mode === 'teams' ? st.teams : 2;
+const save = () => { try { localStorage.setItem('mrchwasrai', JSON.stringify(st)); } catch (e) {} };
+function load(d) {
+  if (!d || typeof d !== 'object') return;
+  if (['choose','teams','order'].includes(d.mode)) st.mode = d.mode;
+  if (Number.isInteger(d.n) && d.n >= 1 && d.n <= 5) st.n = d.n;
+  if (Number.isInteger(d.teams) && d.teams >= 2 && d.teams <= 5) st.teams = d.teams;
+  if (typeof d.sound === 'boolean') st.sound = d.sound;
+}
+function dot(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+function pill(x, y, w, h) { const r = h / 2; ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2); ctx.lineTo(x + r, y + h); ctx.arc(x + r, y + r, r, Math.PI / 2, Math.PI * 1.5); ctx.closePath(); }
+
+/* ---------- mascot (logo + idle picture) ---------- */
+const arc = (cx, cy, r, a0, a1) => { const p = a => (cx + r * Math.cos(a)).toFixed(2) + ' ' + (cy + r * Math.sin(a)).toFixed(2); return `M${p(a0)}A${r} ${r} 0 0 1 ${p(a1)}`; };
+const ringSegs = COLORS.slice(0, 6).map((c, i) => { const a = -Math.PI / 2 + i * Math.PI / 3 + .07; return `<path d="${arc(100, 120, 56, a, a + Math.PI / 3 - .14)}" stroke="${c}"/>`; }).join('');
+const MASCOT = `<svg viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke-width="18">${ringSegs}</g>
+<circle cx="100" cy="120" r="42" fill="${CREAM}"/>
+<circle cx="71" cy="114" r="6.5" fill="#ff8a9e" opacity=".6"/><circle cx="129" cy="114" r="6.5" fill="#ff8a9e" opacity=".6"/>
+<circle cx="86" cy="108" r="5.5" fill="${BG}"/><circle cx="114" cy="108" r="5.5" fill="${BG}"/>
+<circle cx="87.8" cy="106.2" r="1.8" fill="#fff"/><circle cx="115.8" cy="106.2" r="1.8" fill="#fff"/>
+<path d="M100 124C94 118 84 117 77 122C71 126 65 126 62 121C61 130 69 137 79 135C88 133 95 130 100 129C105 130 112 133 121 135C131 137 139 130 138 121C135 126 129 126 123 122C116 117 106 118 100 124Z" fill="${BG}"/>
+<g transform="rotate(-10 100 62)"><g stroke="${CREAM}" stroke-width="2.5" fill="#0f0806"><rect x="72" y="8" width="56" height="52" rx="4"/><rect x="58" y="55" width="84" height="12" rx="6"/></g>
+<rect x="73.3" y="42" width="53.4" height="9" fill="${MUS}"/><rect x="79" y="13" width="6" height="25" rx="3" fill="#fff" opacity=".18"/></g></svg>`;
+document.querySelectorAll('[data-mascot]').forEach(el => { el.innerHTML = MASCOT; });
+const SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+const SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+
+/* ---------- sound + haptics ---------- */
+function unlock() {
+  if (!st.sound) return;
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) { ac = null; }
+}
+function tone(f, d, o = {}) {
+  if (!ac || !st.sound) return;
+  const t0 = ac.currentTime + (o.at || 0), osc = ac.createOscillator(), g = ac.createGain();
+  osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(f, t0);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + d);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(o.vol || .12, t0 + .008); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  osc.connect(g); g.connect(ac.destination); osc.start(t0); osc.stop(t0 + d + .03);
+}
+const sfx = {
+  pop: n => { const f = 330 * 2 ** (((n - 1) % 8) * 2 / 12); tone(f, .13, {to: f * 2, vol: .14}); },
+  unpop: () => tone(520, .11, {to: 260, vol: .08}),
+  tick: () => tone(1500, .035, {type: 'square', vol: .035}),
+  abort: () => tone(320, .22, {to: 140, type: 'triangle', vol: .12}),
+  badge: k => tone(520 * 2 ** (k * 2 / 12), .16, {type: 'triangle', vol: .13}),
+  tada: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .55, {type: 'triangle', vol: .12, at: i * .09})),
+  oompah: () => { // oom-pah, oom-pah... ta-daa
+    const b = .17;
+    [98, 147, 98, 147].forEach((f, i) => {
+      tone(f, .16, {type: 'triangle', vol: .34, at: i * 2 * b});
+      [392, 494, 587].forEach(g => tone(g, .09, {type: 'square', vol: .03, at: (i * 2 + 1) * b}));
+    });
+    [196, 392, 494, 587, 784].forEach((f, i) => tone(f, .8, {type: i ? 'square' : 'triangle', vol: i ? .03 : .3, at: 8 * b}));
+  }
+};
+function buzz(p) {
+  try {
+    if (window.MrChwasraiAndroid) window.MrChwasraiAndroid.vibrate(JSON.stringify([].concat(p)));
+    else if (navigator.vibrate) navigator.vibrate(p);
+  } catch (e) {}
+}
+
+/* ---------- layout ---------- */
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 3); W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  R = Math.max(34, Math.min(58, Math.min(W, H) * .11));
+  bgc = document.createElement('canvas'); bgc.width = cv.width; bgc.height = cv.height;
+  const g = bgc.getContext('2d'); g.scale(DPR, DPR);
+  const gr = g.createRadialGradient(W / 2, H * .45, 0, W / 2, H * .45, Math.hypot(W, H) * .62);
+  gr.addColorStop(0, '#361d13'); gr.addColorStop(1, '#170c08');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  g.fillStyle = 'rgba(255,225,190,.04)';
+  for (let i = 0; i < W * H / 700; i++) { g.beginPath(); g.arc(r() * W, r() * H, r() * 1.5 + .4, 0, TAU); g.fill(); }
+}
+const safe = () => { const s = $('#sa'); return [s.offsetHeight - parseFloat(getComputedStyle(s).paddingBottom || 0), parseFloat(getComputedStyle(s).paddingBottom || 0)]; };
+
+/* ---------- UI text ---------- */
+const SUBS = {
+  choose: n => n === 1 ? 'Mr Chwasrai picks one winner of the chocolate sausage.' : `Mr Chwasrai picks ${n} winners.`,
+  teams: n => `Mr Chwasrai splits you into ${n} teams.`,
+  order: () => 'Mr Chwasrai gives everyone a turn number.'
+};
+function ui() {
+  body.classList.toggle('busy', phase !== 'idle');
+  body.classList.toggle('hold', phase === 'hold');
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === st.mode)));
+  const m = st.mode, v = m === 'teams' ? st.teams : st.n;
+  $('#step').style.visibility = m === 'order' ? 'hidden' : 'visible';
+  $('#count').textContent = m === 'teams' ? `${v} teams` : v === 1 ? '1 winner' : `${v} winners`;
+  $('#minus').disabled = v <= (m === 'teams' ? 2 : 1); $('#plus').disabled = v >= 5;
+  $('#sub').textContent = SUBS[m](v);
+  const snd = $('#snd');
+  snd.innerHTML = st.sound ? SND_ON : SND_OFF; snd.setAttribute('aria-pressed', String(st.sound)); snd.setAttribute('aria-label', st.sound ? 'Sound on' : 'Sound off');
+  const k = need() - fingers.size, s = $('#status'), show = phase === 'gather' && k > 0;
+  if (show) s.textContent = k === 1 ? '1 more finger' : `${k} more fingers`;
+  s.classList.toggle('on', show);
+}
+
+/* ---------- fingers ---------- */
+function addFinger(id, x, y, pinned) {
+  const used = new Set([...fingers.values()].map(f => f.color));
+  const free = COLORS.filter(c => !used.has(c)), pool = free.length ? free : COLORS;
+  const color = pool[rnd(pool.length)];
+  fingers.set(id, {id, x, y, color, show: color, born: now(), ph: Math.random() * TAU, dir: Math.random() < .5 ? -1 : 1, pinned, lifted: false, hi: 0});
+  changed(); sfx.pop(fingers.size); buzz(12);
+  if (!lock && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { lock = l; l.addEventListener('release', () => { lock = null; }); }).catch(() => {});
+}
+function removeFinger(id) {
+  const f = fingers.get(id); if (!f) return;
+  if (phase === 'result' || phase === 'hold') { f.lifted = true; if (phase === 'result' && allLifted()) toHold(); return; }
+  fingers.delete(id); f.died = now(); ghosts.push(f); changed(); sfx.unpop();
+}
+const allLifted = () => [...fingers.values()].every(f => f.lifted || f.pinned);
+function changed() {
+  if (phase === 'spin') { spin = null; sfx.abort(); buzz(30); }
+  phase = fingers.size ? 'gather' : 'idle';
+  stableAt = now();
+  for (const f of fingers.values()) { f.show = f.color; f.hi = 0; delete f.team; delete f.rank; delete f.win; delete f.lab; }
+  ui();
+}
+function reset() {
+  fingers.clear(); ghosts.length = 0; bits.length = 0; spin = null; res = null; phase = 'idle'; round++;
+  $('#prize').classList.remove('show'); $('#banner').classList.remove('show');
+  ui();
+}
+function toHold() { phase = 'hold'; ui(); }
+
+/* ---------- choosing ---------- */
+function startSpin(t) {
+  const list = [...fingers.values()], n = list.length;
+  const cx = list.reduce((a, f) => a + f.x, 0) / n, cy = list.reduce((a, f) => a + f.y, 0) / n;
+  list.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx)); // wheel order
+  const order = shuffle(list.slice());
+  let target = order[0], winners = [];
+  if (st.mode === 'choose') winners = order.slice(0, st.n);
+  else if (st.mode === 'teams') { order.forEach((f, i) => { f.team = i % st.teams; }); target = null; }
+  else order.forEach((f, i) => { f.rank = i + 1; });
+  const hops = []; let dt = 50, sum = 0;
+  while (sum < 1500) { sum += dt; hops.push(sum); dt *= 1.14; }
+  const K = hops.length, ti = target ? list.indexOf(target) : 0;
+  spin = {t0: t, list, order, winners, hops, K, i: -1, start: ((ti - (K - 1)) % n + n) % n, end: hops[K - 1] + 280};
+  phase = 'spin'; ui();
+}
+function stepSpin(t) {
+  const s = spin, e = t - s.t0; let i = s.i;
+  while (i + 1 < s.K && s.hops[i + 1] <= e) i++;
+  if (i !== s.i) {
+    s.i = i; s.list.forEach(f => { f.hi = 0; });
+    if (st.mode === 'teams') { const left = s.K - 1 - i; s.list.forEach((f, j) => { f.show = TEAMS[(f.team + left + (left ? j : 0)) % st.teams][0]; }); }
+    else s.list[(s.start + i) % s.list.length].hi = 1;
+    sfx.tick(); buzz(7);
+  }
+  if (e >= s.end) reveal(t);
+}
+function reveal(t) {
+  const s = spin; spin = null; phase = 'result';
+  s.list.forEach(f => { f.hi = 0; });
+  res = {t0: t, mode: st.mode, list: s.list, winners: s.winners, shown: 0};
+  const r = round;
+  if (st.mode === 'choose') {
+    s.list.forEach(f => { f.win = s.winners.includes(f); });
+    if (s.winners.length === 1) {
+      sfx.oompah(); buzz([70, 90, 450]);
+      setTimeout(() => { if (r === round && res) showPrize(s.winners[0]); }, 650);
+    } else { sfx.tada(); buzz([60, 80, 300]); banner(`${s.winners.length} winners!`); }
+  } else if (st.mode === 'teams') {
+    s.list.forEach(f => { f.show = TEAMS[f.team][0]; });
+    sfx.tada(); buzz([50, 70, 250]); banner(`${st.teams} teams`);
+  } else banner('Turn order');
+  const who = st.mode === 'choose' ? (s.winners.length > 1 ? s.winners : []) : st.mode === 'order' ? s.order : s.list;
+  placeLabels(who, labelText);
+  if (allLifted()) toHold(); else ui();
+}
+const labelText = f => f.team !== undefined ? TEAMS[f.team][1] : f.rank ? String(f.rank) : 'Winner';
+const badgeFont = () => `400 ${Math.round(R * .6)}px "Lilita One", Fredoka, sans-serif`;
+// Each label sits against its own finger's ring, on whichever side is clearest of the other
+// fingers, the labels already placed, the banner and the screen edges (a slight pull to the centre breaks ties).
+function placeLabels(list, textOf) {
+  ctx.font = badgeFont();
+  const ring = R * 1.75, h = R * .98, placed = [];
+  const bn = $('#banner').classList.contains('show') ? $('#banner').getBoundingClientRect() : null;
+  if (bn) placed.push({x: bn.left + bn.width / 2, y: bn.top + bn.height / 2, w: bn.width + 8, h: bn.height + 8});
+  const rectGap = (a, b) => { const ox = (a.w + b.w) / 2 - Math.abs(a.x - b.x), oy = (a.h + b.h) / 2 - Math.abs(a.y - b.y); return ox > 0 && oy > 0 ? -Math.min(ox, oy) : Math.hypot(Math.max(-ox, 0), Math.max(-oy, 0)); };
+  const circGap = (a, cx, cy, r) => Math.hypot(Math.max(Math.abs(cx - a.x) - a.w / 2, 0), Math.max(Math.abs(cy - a.y) - a.h / 2, 0)) - r;
+  for (const f of list) {
+    const w = Math.max(h, ctx.measureText(textOf(f)).width + R * .7), toC = Math.atan2(H / 2 - f.y, W / 2 - f.x);
+    let best = null, bestScore = -Infinity;
+    for (let k = 0; k < 16; k++) {
+      const an = k * TAU / 16, d = ring + Math.abs(Math.cos(an)) * w / 2 + Math.abs(Math.sin(an)) * h / 2;
+      const b = {x: f.x + Math.cos(an) * d, y: f.y + Math.sin(an) * d, w, h};
+      let gap = Math.min(b.x - w / 2, W - b.x - w / 2, b.y - h / 2, H - b.y - h / 2) - 6;
+      for (const g of list) if (g !== f) gap = Math.min(gap, circGap(b, g.x, g.y, ring));
+      for (const p of placed) gap = Math.min(gap, rectGap(b, p) - 6);
+      const score = Math.min(gap, 30) * 10 + 4 * Math.cos(an - toC);
+      if (score > bestScore) { bestScore = score; best = b; }
+    }
+    f.lab = {dx: best.x - f.x, dy: best.y - f.y, w: best.w, h};
+    placed.push(best);
+  }
+}
+function banner(text) {
+  const b = $('#banner'), [st0, sb] = safe(), list = [...fingers.values()];
+  const top = list.filter(f => f.y < H * .28).length, bot = list.filter(f => f.y > H * .72).length;
+  $('#btitle').textContent = text;
+  b.style.top = top <= bot ? (st0 + 16) + 'px' : 'auto';
+  b.style.bottom = top <= bot ? 'auto' : (sb + 16) + 'px';
+  b.classList.add('show');
+}
+function showPrize(w) {
+  const p = $('#prize'), [st0, sb] = safe(), gap = R * 2.1 + 18;
+  const a0 = st0 + 14, a1 = w.y - gap, b0 = w.y + gap, b1 = H - sb - 14;
+  const [y0, y1] = (a1 - a0) >= (b1 - b0) ? [a0, a1] : [b0, b1];
+  p.style.maxHeight = Math.max(170, y1 - y0) + 'px';
+  const h = p.offsetHeight;
+  p.style.top = Math.max(st0 + 8, Math.min(H - h - 8, y0 + (y1 - y0 - h) / 2)) + 'px';
+  p.classList.add('show');
+  if (!reduced) burst(w.x, w.y);
+}
+function burst(x, y) {
+  const cols = [CREAM, MUS, '#8b4a2b', '#ff8a9e', '#b5662f'];
+  for (let i = 0; i < 90; i++) {
+    const a = Math.random() * TAU, v = 4 + Math.random() * 10;
+    bits.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 5, rot: Math.random() * TAU, vr: (Math.random() - .5) * .35, s: 7 + Math.random() * 9, c: cols[i % cols.length]});
+  }
+}
+
+/* ---------- drawing ---------- */
+function drawFinger(f, t, a, sc, prog) {
+  const k = clamp01((t - f.born) / 380), grow = k < 1 ? eBack(k) : 1;
+  const r = R * grow * sc * (1 + .045 * Math.sin(t / 230 + f.ph));
+  if (r <= .5 || a <= 0) return;
+  const c = f.show;
+  ctx.globalAlpha = a * .2; dot(f.x, f.y, r * 1.65, c);
+  ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = r * .16; ctx.lineCap = 'round';
+  const rot = t / 480 * f.dir + f.ph;
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(f.x, f.y, r * 1.3, rot + i * TAU / 3, rot + i * TAU / 3 + 1.45); ctx.stroke(); }
+  dot(f.x, f.y, r * .88, c);
+  ctx.globalAlpha = a * .35; ctx.strokeStyle = '#fff'; ctx.lineWidth = r * .1;
+  ctx.beginPath(); ctx.arc(f.x, f.y, r * .66, 3.5, 4.9); ctx.stroke();
+  ctx.globalAlpha = a; ctx.strokeStyle = CREAM; ctx.lineWidth = 5;
+  if (f.hi) { ctx.beginPath(); ctx.arc(f.x, f.y, r * 1.7, 0, TAU); ctx.stroke(); }
+  else if (prog > 0) { ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(f.x, f.y, r * 1.7, -Math.PI / 2, -Math.PI / 2 + prog * TAU); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+}
+function drawBack(t) {
+  if (res.mode === 'choose') {
+    const k = eIO(clamp01((t - res.t0) / 800)), one = res.winners.length === 1;
+    const diag = Math.hypot(W, H), hole = R * 2.1, rr = diag + (hole - diag) * k;
+    ctx.globalAlpha = Math.min(1, k * 3); ctx.fillStyle = one ? res.winners[0].color : CREAM; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.beginPath();
+    for (const w of res.winners) { ctx.moveTo(w.x + rr, w.y); ctx.arc(w.x, w.y, rr, 0, TAU); }
+    ctx.clip(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bgc, 0, 0); ctx.restore();
+    ctx.strokeStyle = one ? CREAM : BG; ctx.lineWidth = 5;
+    for (const w of res.winners) { ctx.beginPath(); ctx.arc(w.x, w.y, rr, 0, TAU); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+  }
+}
+function badge(f, text, bg, fg, k) {
+  const s = k >= 1 ? 1 : eBack(clamp01(k)); if (s <= 0 || !f.lab) return;
+  const {dx, dy, w, h} = f.lab;
+  ctx.save(); ctx.translate(f.x + dx, f.y + dy); ctx.scale(s, s);
+  ctx.font = badgeFont();
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; pill(-w / 2, -h / 2 + 4, w, h); ctx.fill();
+  ctx.fillStyle = bg; pill(-w / 2, -h / 2, w, h); ctx.fill();
+  if (bg !== f.show) { ctx.strokeStyle = f.show; ctx.lineWidth = 4; pill(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4); ctx.stroke(); }
+  ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 0, R * .04);
+  ctx.restore();
+}
+function drawBadges(t) {
+  const e = t - res.t0;
+  if (res.mode === 'choose' && res.winners.length > 1) res.winners.forEach(f => badge(f, 'Winner', BG, CREAM, (e - 250) / 300));
+  else if (res.mode === 'teams') res.list.forEach(f => badge(f, TEAMS[f.team][1], TEAMS[f.team][0], BG, (e - 150) / 300));
+  else if (res.mode === 'order') {
+    for (const f of res.list) {
+      const at = 150 + (f.rank - 1) * 420;
+      if (e >= at && f.rank > res.shown) { res.shown = f.rank; sfx.badge(f.rank - 1); buzz(f.rank === 1 ? 40 : 15); }
+      badge(f, String(f.rank), f.rank === 1 ? MUS : CREAM, BG, (e - at) / 300);
+    }
+  }
+}
+function drawBits() {
+  for (let i = bits.length - 1; i >= 0; i--) {
+    const b = bits[i]; b.vy += .35; b.vx *= .99; b.x += b.vx; b.y += b.vy; b.rot += b.vr;
+    if (b.y > H + 40) { bits.splice(i, 1); continue; }
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot); ctx.strokeStyle = b.c; ctx.lineWidth = b.s * .45; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-b.s / 2, 0); ctx.lineTo(b.s / 2, 0); ctx.stroke(); ctx.restore();
+  }
+}
+function frame(t) {
+  requestAnimationFrame(frame);
+  if (phase === 'gather' && fingers.size >= need() && t - stableAt >= HOLD) startSpin(t);
+  if (phase === 'spin') stepSpin(t);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bgc, 0, 0); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (res) drawBack(t);
+  for (let i = ghosts.length - 1; i >= 0; i--) {
+    const g = ghosts[i], k = (t - g.died) / 260;
+    if (k >= 1) { ghosts.splice(i, 1); continue; }
+    drawFinger(g, t, 1 - k, 1 - .5 * k, 0);
+  }
+  const prog = phase === 'gather' && fingers.size >= need() ? clamp01((t - stableAt) / HOLD) : 0;
+  for (const f of fingers.values()) {
+    let a = 1, sc = f.hi ? 1.12 : 1;
+    if (res && res.mode === 'choose') { const k = clamp01((t - res.t0) / 420); if (f.win) sc = 1 + .18 * eOut(k); else { a = 1 - k; sc = 1 - .4 * k; } }
+    drawFinger(f, t, a, sc, prog);
+  }
+  if (res) drawBadges(t);
+  if (bits.length) drawBits();
+}
+
+/* ---------- input ---------- */
+const onButton = e => !body.classList.contains('busy') && e.target.closest && e.target.closest('button, a, #sheet');
+document.addEventListener('pointerdown', e => {
+  if (onButton(e)) return;
+  unlock();
+  if (phase === 'result') return;              // result showing: new fingers wait for everyone to lift
+  if (phase === 'hold') reset();               // any touch after a result starts a new round
+  if (e.pointerType === 'mouse' && e.shiftKey) { // desktop: pinned fingers for trying it without a touch screen
+    const hit = [...fingers.values()].find(f => f.pinned && Math.hypot(f.x - e.clientX, f.y - e.clientY) < R * 1.4);
+    if (hit) removeFinger(hit.id); else addFinger('pin' + (++pinSeq), e.clientX, e.clientY, true);
+    return;
+  }
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  addFinger(e.pointerId, e.clientX, e.clientY, false);
+});
+document.addEventListener('pointermove', e => { const f = fingers.get(e.pointerId); if (f && !f.lifted) { f.x = e.clientX; f.y = e.clientY; } });
+document.addEventListener('pointerup', e => removeFinger(e.pointerId));
+document.addEventListener('pointercancel', e => removeFinger(e.pointerId));
+document.addEventListener('touchstart', e => { if (!onButton(e)) e.preventDefault(); }, {passive: false});
+document.addEventListener('touchmove', e => e.preventDefault(), {passive: false});
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => { if (e.key === 'Escape') reset(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
+addEventListener('resize', resize);
+
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { st.mode = b.dataset.mode; save(); ui(); }));
+$('#minus').addEventListener('click', () => { if (st.mode === 'teams') st.teams = Math.max(2, st.teams - 1); else st.n = Math.max(1, st.n - 1); save(); ui(); });
+$('#plus').addEventListener('click', () => { if (st.mode === 'teams') st.teams = Math.min(5, st.teams + 1); else st.n = Math.min(5, st.n + 1); save(); ui(); });
+$('#snd').addEventListener('click', () => { st.sound = !st.sound; save(); ui(); if (st.sound) { unlock(); sfx.pop(3); } });
+
+/* ---------- install on a phone (web version only) ---------- */
+let installEvt = null, framed = true;
+try { framed = window.top !== window; } catch (e) {}
+const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+const onWeb = /^https?:$/.test(location.protocol) && !window.MrChwasraiAndroid && !framed;
+const ua = navigator.userAgent, isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), isAndroid = /Android/.test(ua);
+if (onWeb && !standalone) $('#inst').hidden = false;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+addEventListener('appinstalled', () => { installEvt = null; $('#inst').hidden = true; $('#sheet').hidden = true; });
+$('#inst').addEventListener('click', () => {
+  $('#sh-ios').hidden = !isIOS; $('#sh-and').hidden = !isAndroid; $('#sh-other').hidden = isIOS || isAndroid;
+  $('#sh-menu').hidden = !!installEvt; $('#sh-add').hidden = !installEvt; $('#sh-apk').hidden = !isAndroid;
+  $('#sheet').hidden = false;
+});
+$('#sh-add').addEventListener('click', async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  try { await installEvt.userChoice; } catch (e) {}
+  installEvt = null; $('#sheet').hidden = true;
+});
+$('#sh-x').addEventListener('click', () => { $('#sheet').hidden = true; });
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('#sheet').hidden = true; });
+// Offline cache: only over https (or localhost while testing); the Android app has its files built in.
+if (onWeb && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+}
+
+/* ---------- start ---------- */
+try { load(JSON.parse(localStorage.getItem('mrchwasrai') || '{}')); } catch (e) {}
+if (!navigator.maxTouchPoints) $('#desk').hidden = false;
+window.claude?.hot?.snapshot?.(() => ({mode: st.mode, n: st.n, teams: st.teams, sound: st.sound}));
+const start = d => { load(d); resize(); ui(); requestAnimationFrame(frame); };
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+window.__chw = {get phase() { return phase; }, get fingers() { return fingers; }, get R() { return R; }, st};
+}
+</script>
+</body>
+</html>
